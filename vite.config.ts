@@ -1,53 +1,63 @@
+
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import fs from 'fs';
-import path from 'path';
-import {defineConfig} from 'vite';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
 
-export default defineConfig(() => {
-  return {
-    // GitHub Pages pe site /promptxadmine-/ subfolder mein chalti hai,
-    // isliye base path zaroori hai. Iske bina white page aata hai.
-    base: '/promptxadmine-/',
-    plugins: [
-      react(),
-      tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
-      {
-        name: 'copy-unbundled-src-assets',
-        apply: 'build',
-        closeBundle(error?: Error): void {
-          if (error) {
-            return;
-          }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
-          const distAssets = path.resolve(distDir, 'src/assets');
-          if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
-          }
-        },
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+export default defineConfig({
+  // Must exactly match your GitHub repository name
+  base: '/promptxoadmine-/',
+
+  plugins: [
+    react(),
+    tailwindcss(),
+
+    {
+      name: 'copy-unbundled-src-assets',
+      apply: 'build',
+
+      closeBundle() {
+        const distDir = path.resolve(__dirname, 'dist');
+        const srcAssets = path.resolve(__dirname, 'src/assets');
+        const distAssets = path.resolve(distDir, 'src/assets');
+
+        if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
+          fs.cpSync(srcAssets, distAssets, {
+            recursive: true,
+            force: true,
+          });
+        }
       },
+    },
+  ],
+
+  optimizeDeps: {
+    include: [
+      'react',
+      'react-dom',
+      'react-dom/client',
+      'lucide-react',
     ],
-    // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
-    // with HMR disabled cannot split React across mismatched .vite/deps hashes.
-    optimizeDeps: {
-      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
+  },
+
+  resolve: {
+    dedupe: ['react', 'react-dom'],
+
+    alias: {
+      '@': path.resolve(__dirname, '.'),
     },
-    resolve: {
-      dedupe: ['react', 'react-dom'],
-      alias: {
-        '@': path.resolve(__dirname, '.'),
-      },
-    },
-    server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
-      hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
-    },
-  };
+  },
+
+  server: {
+    hmr: process.env.DISABLE_HMR !== 'true',
+
+    watch:
+      process.env.DISABLE_HMR === 'true'
+        ? null
+        : {},
+  },
 });
