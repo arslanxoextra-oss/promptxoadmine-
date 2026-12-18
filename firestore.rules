@@ -1,0 +1,157 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isThisPanelOrigin(data) {
+      return data.adminPanelSource == 'promptxo_admin_panel_v2';
+    }
+
+    function isValidVideoPost(data) {
+      let requiredKeys = [
+        'title',
+        'thumbnail',
+        'category',
+        'homeCategory',
+        'description',
+        'has2bean',
+        'StepsNumbers',
+        'step1title',
+        'step1description',
+        'step1prompt',
+        'step1toolname',
+        'step1toollink',
+        'step2title',
+        'step2description',
+        'step2prompt',
+        'step2toolname',
+        'step2toollink',
+        'createdAt',
+        'adminPanelSource'
+      ];
+
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(requiredKeys)
+        && isThisPanelOrigin(data)
+        && isNonEmptyString(data.title, 200)
+        && isNonEmptyString(data.thumbnail, 2048)
+        && isNonEmptyString(data.category, 80)
+        && isNonEmptyString(data.homeCategory, 80)
+        && data.description is string && data.description.size() <= 500
+        && data.has2bean is bool
+        && (data.StepsNumbers == '1 Step' || data.StepsNumbers == '2 Steps')
+        && data.createdAt is timestamp
+        && isNonEmptyString(data.step1title, 200)
+        && data.step1description is string && data.step1description.size() <= 500
+        && isNonEmptyString(data.step1prompt, 20000)
+        && data.step1toolname is string && data.step1toolname.size() <= 120
+        && data.step1toollink is string && data.step1toollink.size() <= 2048
+        && data.step2title is string && data.step2title.size() <= 200
+        && data.step2description is string && data.step2description.size() <= 500
+        && data.step2prompt is string && data.step2prompt.size() <= 20000
+        && data.step2toolname is string && data.step2toolname.size() <= 120
+        && data.step2toollink is string && data.step2toollink.size() <= 2048;
+    }
+
+    function isValidImagePost(data) {
+      let requiredKeys = [
+        'imagetitle',
+        'imageprompt',
+        'thumbnail',
+        'categoryforall',
+        'categoryfornew',
+        'categoryfortrending',
+        'imagetoolname',
+        'imagetoollink',
+        'createdAt',
+        'adminPanelSource'
+      ];
+
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(requiredKeys)
+        && isThisPanelOrigin(data)
+        && isNonEmptyString(data.imagetitle, 200)
+        && isNonEmptyString(data.imageprompt, 20000)
+        && isNonEmptyString(data.thumbnail, 2048)
+        && data.categoryforall is string && data.categoryforall.size() <= 80
+        && data.categoryfornew is string && data.categoryfornew.size() <= 80
+        && data.categoryfortrending is string && data.categoryfortrending.size() <= 80
+        && data.imagetoolname is string && data.imagetoolname.size() <= 120
+        && data.imagetoollink is string && data.imagetoollink.size() <= 2048
+        && data.createdAt is timestamp;
+    }
+
+    // Read-only category suggestions
+    match /Settings/categories {
+      allow get: if isSignedIn();
+    }
+    match /settings/categories {
+      allow get: if isSignedIn();
+    }
+
+    // Live Video Posts collection (`Post`)
+    match /Post/{postId} {
+      allow get: if isSignedIn() && isValidId(postId);
+      allow list: if isSignedIn();
+      allow create: if isVerifiedAdmin()
+        && isValidId(postId)
+        && incoming().createdAt == request.time
+        && isValidVideoPost(incoming());
+      allow update: if isVerifiedAdmin()
+        && isValidId(postId)
+        && isThisPanelOrigin(existing())
+        && incoming().createdAt == existing().createdAt
+        && isValidVideoPost(incoming());
+      allow delete: if isVerifiedAdmin()
+        && isValidId(postId)
+        && isThisPanelOrigin(existing());
+    }
+
+    // Live Image Posts collection (`imagepost`)
+    match /imagepost/{postId} {
+      allow get: if isSignedIn() && isValidId(postId);
+      allow list: if isSignedIn();
+      allow create: if isVerifiedAdmin()
+        && isValidId(postId)
+        && incoming().createdAt == request.time
+        && isValidImagePost(incoming());
+      allow update: if isVerifiedAdmin()
+        && isValidId(postId)
+        && isThisPanelOrigin(existing())
+        && incoming().createdAt == existing().createdAt
+        && isValidImagePost(incoming());
+      allow delete: if isVerifiedAdmin()
+        && isValidId(postId)
+        && isThisPanelOrigin(existing());
+    }
+  }
+}

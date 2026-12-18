@@ -1,0 +1,71 @@
+name: Build and Deploy PromptXo Admin
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Typecheck & Production Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: TypeScript typecheck
+        run: npm run lint
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: promptxo-admin-dist
+          path: dist/
+          retention-days: 7
+
+  deploy-cloud-run:
+    name: Deploy to Cloud Run (Optional)
+    needs: build
+    if: github.event_name != 'pull_request' && vars.GCP_PROJECT_ID != '' && secrets.GCP_SA_KEY != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Deploy to Cloud Run
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: promptxo-admin
+          region: ${{ vars.GCP_REGION || 'asia-east1' }}
+          source: .
+          flags: >-
+            --allow-unauthenticated
+            --port=3000
+            --set-env-vars=NODE_ENV=production,ADMIN_USERNAME=${{ secrets.ADMIN_USERNAME }},ADMIN_PASSWORD=${{ secrets.ADMIN_PASSWORD }},SESSION_SECRET=${{ secrets.SESSION_SECRET }}

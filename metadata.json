@@ -1,0 +1,6 @@
+{
+  "name": "PromptXo Admin Panel",
+  "description": "Content management console for PromptXo Video Posts and Image Posts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
