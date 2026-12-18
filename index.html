@@ -3,6 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      function showErr(msg) {
+        var d = document.createElement('pre');
+        d.style.cssText = 'color:#fff;background:#b00020;padding:16px;margin:0;white-space:pre-wrap;font-size:14px;position:relative;z-index:99999';
+        d.textContent = 'ERROR: ' + msg;
+        (document.body || document.documentElement).appendChild(d);
+      }
+      window.addEventListener('error', function (e) { showErr(e.message); });
+      window.addEventListener('unhandledrejection', function (e) { showErr(String(e.reason)); });
+    </script>
     <title>PromptXo Admin Panel</title>
     <meta name="description" content="Content management console for PromptXo Video Posts and Image Posts." />
     <meta property="og:title" content="PromptXo Admin Panel" />
@@ -21,4 +31,3 @@
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-
