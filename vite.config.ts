@@ -6,6 +6,9 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // GitHub Pages pe site /promptxadmine-/ subfolder mein chalti hai,
+    // isliye base path zaroori hai. Iske bina white page aata hai.
+    base: '/promptxadmine-/',
     plugins: [
       react(),
       tailwindcss(),
